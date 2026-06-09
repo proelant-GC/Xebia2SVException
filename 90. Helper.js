@@ -1,60 +1,76 @@
-function filterArray(arr,key, col)
-{
-  col = col || '0';
-  var members = arr.filter(function(d){return d[col]==key});
-  return members
-}
-
-Array.prototype.diff = function(a) {
-    return this.filter(function(i) {
-      return a.indexOf(i) < 0;
-    });
-};
-
-Array.prototype.same = function(a) {
-    return this.filter(function(val) {return a.indexOf(val) > -1;});
-};
-
-function getCol(arr, col)
-{
-  var column = [],val;
-  for(var i=0; i<arr.length; i++)
-  {
-    val = arr[i][col].toLowerCase();
-    column.push(val);
-  }
-  return column;
-}
-
-
-function getUniqueCol(arr, col)
-{
-  // gets all unique values in the array for the column specified
-  var column = [],val, check, translate, split;
-  for(var i=1; i<arr.length; i++)  // Set to 0 if no header
-  {
-    val = arr[i][col];
-    check = column.indexOf(val);
-    if (check < 0)
-    {  
-      column.push(val);
+/**
+ * Safely parses targeted columns from 2D range arrays.
+ * * @param {Array<Array>} arr Base multidimensional array
+ * @param {number} col Specific column coordinate index
+ */
+function getCol(arr, col) {
+  const column = [];
+  for (let i = 0; i < arr.length; i++) {
+    if (arr[i] && arr[i][col] !== undefined) {
+      const val = String(arr[i][col]).trim().toLowerCase();
+      if (val) {
+        column.push(val);
+      }
     }
   }
   return column;
 }
 
 /**
- * adds leading chars to a 
- *
- * @param  {string or number} obeject to pad
- * @param  {number}           desired width of the result
- * @param  {string or number} char to add to the result to achieve the width
- * @returns {string}
+ * Central transaction system tracking security changes inside an audit sheet.
  */
-function pad(n, width, z) 
-{
-  z = z || '0';
-  n = n + '';
-  return n.length >= width ? n : new Array(width - n.length + 1).join(z) + n;
+function logToSheet(level, message, details = "") {
+  try {
+    const ss = SpreadsheetApp.openById(MASTER_SHEET_ID);
+    let logSheet = ss.getSheetByName(LOG_STR);
+    if (!logSheet) {
+      logSheet = ss.insertSheet(LOG_STR);
+      logSheet.appendRow(["Timestamp", "Level", "Message", "Details"]);
+      logSheet.getRange("A1:D1").setFontWeight("bold").setBackground("#EAEEF3");
+      logSheet.setFrozenRows(1);
+    }
+    const timestamp = new Date();
+    logSheet.appendRow([timestamp, level, message, details]);
+    console.log(`[${level}] ${message} ${details ? "(" + details + ")" : ""}`);
+  } catch (e) {
+    console.error("Critical Failure in logger: " + e.toString());
+  }
 }
 
+/**
+ * Creates dynamic time-delayed single triggers to automatically resume a paused sync.
+ */
+function scheduleResumeTrigger() {
+  try {
+    const triggers = ScriptApp.getProjectTriggers();
+    const triggerRegistered = triggers.some(t => t.getHandlerFunction() === 'resumeProcessAccounts');
+    
+    if (!triggerRegistered) {
+      ScriptApp.newTrigger('resumeProcessAccounts')
+        .timeBased()
+        .after(5 * 60 * 1000) // Scheduled execution delay: 5 minutes
+        .create();
+      logToSheet('INFO', 'System approaching resource constraints. Registration for dynamic retry trigger complete.');
+    }
+  } catch (e) {
+    logToSheet('ERROR', 'Dynamic checkpoint activation exception', e.toString());
+  }
+}
+
+/**
+ * Receives dyn-cron actions, deletes single-use triggers, and resumes execution.
+ */
+function resumeProcessAccounts() {
+  try {
+    const triggers = ScriptApp.getProjectTriggers();
+    for (let trigger of triggers) {
+      if (trigger.getHandlerFunction() === 'resumeProcessAccounts') {
+        ScriptApp.deleteTrigger(trigger);
+      }
+    }
+    logToSheet('INFO', 'Resuming sync process from automated checkpoint...');
+    processAccounts();
+  } catch (e) {
+    logToSheet('ERROR', 'Error handling automated resumption sequence', e.toString());
+  }
+}
